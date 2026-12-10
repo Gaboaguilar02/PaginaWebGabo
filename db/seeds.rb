@@ -153,15 +153,19 @@ unless ENV["SEED_DEMO"] == "false"
     [ tecnico1, mes_anterior, 52, "anterior" ], [ tecnico2, mes_anterior, 34, "anterior" ], [ tecnico3, mes_anterior, 24, "anterior" ],
     [ tecnico1, mes_actual, 31, "actual" ], [ tecnico2, mes_actual, 28, "actual" ], [ tecnico3, mes_actual, 12, "actual" ]
   ]
-  historial.each do |tecnico_demo, mes, cantidad, etiqueta|
-    cantidad.times do |i|
-      falla = "[demo] Reparación #{i + 1} de #{tecnico_demo.nombre_completo} (mes #{etiqueta})"
+  historial.each do |tecnico_demo, mes, cantidad, _etiqueta|
+    # Idempotente por MES (no por etiqueta): si el técnico ya tiene casos demo resueltos en ese mes, solo se completan los que faltan.
+    # Así, al sembrar en un mes nuevo (p. ej. diciembre) se crean sus datos aunque ya existan los de meses anteriores.
+    rango_mes = mes..(mes + 1.month - 1.second)
+    existentes = RepairCase.resueltos.where(technician: tecnico_demo, resuelta_at: rango_mes).where("falla LIKE ?", "[demo]%").count
+    # Mes en curso: reparte los casos entre el día 1 y "ahora"; mes cerrado: a lo largo de ~26 días.
+    tramo = mes.month == Time.current.month && mes.year == Time.current.year ? [ Time.current - mes, 1.day.to_i ].max : 26.days.to_i
+    (existentes...cantidad).each do |i|
+      falla = "[demo] Reparación #{i + 1} de #{tecnico_demo.nombre_completo} (#{mes.strftime('%Y-%m')})"
       caso = RepairCase.find_or_initialize_by(client: clientes[i % 2], falla: falla)
       next unless caso.new_record?
 
-      # Reparte los casos a lo largo del mes (y por horas) sin pasar de "ahora"
-      resuelta = mes + (i % 26).days + (9 + i / 26).hours
-      resuelta = Time.current - (cantidad - i).minutes if resuelta > Time.current
+      resuelta = mes + (tramo * (i + 0.5) / cantidad)
       caso.assign_attributes(
         company: tecnifrio, city: quito, direccion: "Av. 6 de Diciembre N31-120", appliance_type: equipos[i % equipos.size],
         status: "resuelta", technician: tecnico_demo, created_at: resuelta - 1.day, resuelta_at: resuelta,
