@@ -112,6 +112,11 @@ unless ENV["SEED_DEMO"] == "false"
   [
     { username: "tecnico2", nombre_completo: "Carlos Mena", cedula: "0200000016", role: "tecnico", company: tecnifrio },
     { username: "tecnico3", nombre_completo: "Lucía Vera", cedula: "0300000015", role: "tecnico", company: tecnifrio },
+    { username: "tecnico4", nombre_completo: "Pedro Salazar", cedula: "0400000014", role: "tecnico", company: tecnifrio },
+    { username: "tecnico5", nombre_completo: "María Cedeño", cedula: "0500000013", role: "tecnico", company: tecnifrio },
+    { username: "tecnico6", nombre_completo: "Andrés Loor", cedula: "0600000012", role: "tecnico", company: tecnifrio },
+    { username: "tecnico7", nombre_completo: "Diana Chávez", cedula: "0700000011", role: "tecnico", company: tecnifrio },
+    { username: "tecnico8", nombre_completo: "Esteban Ron", cedula: "0800000010", role: "tecnico", company: tecnifrio },
     { username: "cliente2", nombre_completo: "Luis Andrade", cedula: "1712345683", role: "cliente", company: nil },
     { username: "cliente3", nombre_completo: "Sofía Paredes", cedula: "1723456784", role: "cliente", company: nil }
   ].each do |datos|
@@ -124,6 +129,7 @@ unless ENV["SEED_DEMO"] == "false"
   tecnico1 = tecnico
   tecnico2 = User.find_by!(username: "tecnico2")
   tecnico3 = User.find_by!(username: "tecnico3")
+  tecnico4, tecnico5, tecnico6, tecnico7, tecnico8 = %w[tecnico4 tecnico5 tecnico6 tecnico7 tecnico8].map { |u| User.find_by!(username: u) }
   clientes = [ User.find_by!(username: "cliente2"), User.find_by!(username: "cliente3") ]
   equipos = ApplianceType.where(nombre: [ "Lavadora", "Refrigerador", "Secadora" ]).order(:nombre).to_a
 
@@ -131,7 +137,7 @@ unless ENV["SEED_DEMO"] == "false"
   tecnifrio.update!(min_calificacion: 4.2, min_casos_participar: 20)
 
   # Sueldo base de cada técnico: el bono es un porcentaje de este sueldo.
-  { tecnico1 => 500, tecnico2 => 520, tecnico3 => 480 }.each { |tecnico_demo, sueldo| tecnico_demo.update!(sueldo_base: sueldo) }
+  { tecnico1 => 500, tecnico2 => 520, tecnico3 => 480, tecnico4 => 540, tecnico5 => 510, tecnico6 => 490, tecnico7 => 470, tecnico8 => 460 }.each { |tecnico_demo, sueldo| tecnico_demo.update!(sueldo_base: sueldo) }
 
   # Escalones de bono (porcentaje del sueldo base; más casos, mayor porcentaje; se paga solo el más alto alcanzado).
   # Un técnico resuelve ~2-3 casos por día hábil (45-55 al mes): por eso 30 / 45 / 60 casos.
@@ -147,11 +153,24 @@ unless ENV["SEED_DEMO"] == "false"
   notas = {
     tecnico1 => [ 5, 5, 4, 5, 4, 5, 5, 4 ],  # ≈ 4,6
     tecnico2 => [ 5, 4, 4, 5, 4, 4, 5, 4 ],  # ≈ 4,4
-    tecnico3 => [ 4, 4, 3, 4, 4, 3, 5, 4 ]   # ≈ 3,9
+    tecnico3 => [ 4, 4, 3, 4, 4, 3, 5, 4 ],  # ≈ 3,9
+    tecnico4 => [ 5, 5, 5, 4, 5, 5, 4, 5 ],  # ≈ 4,8
+    tecnico5 => [ 5, 4, 5, 4, 4, 5, 4, 5 ],  # ≈ 4,5
+    tecnico6 => [ 4, 3, 4, 3, 4, 4, 3, 4 ],  # ≈ 3,6
+    tecnico7 => [ 5, 4, 4, 5, 4, 5, 4, 4 ],  # ≈ 4,4
+    tecnico8 => [ 5, 5, 5, 4, 5, 5, 5, 4 ]   # ≈ 4,8
   }
   historial = [
     [ tecnico1, mes_anterior, 52, "anterior" ], [ tecnico2, mes_anterior, 34, "anterior" ], [ tecnico3, mes_anterior, 24, "anterior" ],
-    [ tecnico1, mes_actual, 31, "actual" ], [ tecnico2, mes_actual, 28, "actual" ], [ tecnico3, mes_actual, 12, "actual" ]
+    [ tecnico1, mes_actual, 31, "actual" ], [ tecnico2, mes_actual, 28, "actual" ], [ tecnico3, mes_actual, 12, "actual" ],
+    # Más técnicos para demostrar que ambos rankings se calculan de verdad:
+    #   Pedro: Oro en el mes anterior, Bronce en el actual.  María: Plata / Bronce.
+    #   Andrés: muchísimos casos pero nota < 4,2 -> puntero del ranking general y sin bono.
+    #   Diana: cumple los requisitos justos, sin escalón.  Esteban: nota excelente pero pocos casos -> no participa.
+    [ tecnico4, mes_anterior, 61, "anterior" ], [ tecnico5, mes_anterior, 47, "anterior" ], [ tecnico6, mes_anterior, 58, "anterior" ],
+    [ tecnico7, mes_anterior, 21, "anterior" ], [ tecnico8, mes_anterior, 18, "anterior" ],
+    [ tecnico4, mes_actual, 36, "actual" ], [ tecnico5, mes_actual, 33, "actual" ], [ tecnico6, mes_actual, 40, "actual" ],
+    [ tecnico7, mes_actual, 22, "actual" ], [ tecnico8, mes_actual, 9, "actual" ]
   ]
   historial.each do |tecnico_demo, mes, cantidad, _etiqueta|
     # Idempotente por MES (no por etiqueta): si el técnico ya tiene casos demo resueltos en ese mes, solo se completan los que faltan.
